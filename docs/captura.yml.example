@@ -1,0 +1,90 @@
+# EJEMPLO: no corre aqui. Para usarlo, copialo a .github/workflows/captura.yml en un repositorio PRIVADO,
+# crea el secreto ODDS_API_KEY y permite data/meewma.db en .gitignore (linea: !data/meewma.db).
+#
+# Captura de lineas de totales para MeewMa.
+# Automatico (cron, siempre en UTC; CDMX = UTC-6):
+#   15:07 UTC =  9:07 am CDMX -> apertura
+#   23:27 UTC =  5:27 pm CDMX -> cierre (partidos de 6:00 a 7:30 pm)
+#   01:42 UTC =  7:42 pm CDMX -> cierre (partidos de 8:00 pm en adelante)
+# Manual (boton "Run workflow"): la pre-apuesta, al revisar Draftea.
+# GitHub puede arrancar los cron 5-15 min tarde; por eso los cierres van con margen.
+# Minutos "raros" (07, 27, 42) a proposito: en :00 y :30 GitHub tiene mas carga y a veces descarta corridas.
+# Liga automatica: NBA. Cuando arranque la WNBA (mayo), cambiar SCHEDULED_LEAGUE.
+
+name: Captura de lineas
+
+on:
+  schedule:
+    - cron: "7 15 * * *"
+    - cron: "27 23 * * *"
+    - cron: "42 1 * * *"
+  workflow_dispatch:
+    inputs:
+      league:
+        description: "Liga"
+        type: choice
+        options: [nba, wnba]
+        default: nba
+      snapshot_type:
+        description: "Tipo de captura"
+        type: choice
+        options: [pre_apuesta, apertura, cierre]
+        default: pre_apuesta
+
+permissions:
+  contents: write  # para guardar data/meewma.db con un commit
+
+concurrency:
+  group: captura  # nunca dos capturas a la vez (evita choques al hacer push)
+  cancel-in-progress: false
+
+env:
+  SCHEDULED_LEAGUE: nba
+
+jobs:
+  captura:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main  # siempre la version mas nueva, aunque sea un "Re-run" de una corrida vieja
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: pip install requests python-dotenv
+
+      - name: Elegir liga y tipo de captura
+        id: params
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "league=${{ inputs.league }}" >> "$GITHUB_OUTPUT"
+            echo "type=${{ inputs.snapshot_type }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "league=$SCHEDULED_LEAGUE" >> "$GITHUB_OUTPUT"
+            if [ "${{ github.event.schedule }}" = "7 15 * * *" ]; then
+              echo "type=apertura" >> "$GITHUB_OUTPUT"
+            else
+              echo "type=cierre" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+      - name: Capturar lineas
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: python src/capture/capture_odds.py --league "${{ steps.params.outputs.league }}" --type "${{ steps.params.outputs.type }}"
+
+      - name: Guardar la base en el repositorio
+        run: |
+          git config user.name "meewma-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/meewma.db
+          if git diff --cached --quiet; then
+            echo "Sin filas nuevas; no hay nada que guardar."
+            exit 0
+          fi
+          git commit -m "data: captura ${{ steps.params.outputs.league }} ${{ steps.params.outputs.type }} $(date -u +%Y-%m-%dT%H:%MZ)"
+          git pull --rebase
+          git push

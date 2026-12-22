@@ -1,0 +1,6 @@
+# Configuracion de la app Streamlit de MeewMa
+[browser]
+gatherUsageStats = false   # no mandar estadisticas de uso a Streamlit
+
+[client]
+toolbarMode = "minimal"    # oculta el boton "Deploy" (la app es solo local)

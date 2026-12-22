@@ -1,0 +1,9 @@
+# MeewMa 4.0 - dependencias (instalar con: uv pip install -r requirements.txt)
+pandas
+numpy
+scipy
+requests
+python-dotenv
+nba_api
+thefuzz
+streamlit>=1.36   # app web (st.navigation necesita 1.36 o mas)

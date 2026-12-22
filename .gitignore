@@ -1,0 +1,15 @@
+# Secretos: nunca se suben
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Entorno virtual y caches de Python
+.venv/
+__pycache__/
+*.pyc
+
+# Datos: ninguno se sube (capturas, bitacora de apuestas, bankroll)
+data/
+*.db
+*.sqlite*
