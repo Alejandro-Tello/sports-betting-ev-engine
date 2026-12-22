@@ -1,22 +1,29 @@
-# MeewMa 4.0
+# Sports Betting EV Engine (MeewMa 4.0)
 
-Sistema de valor esperado positivo (EV+) para **totales over/under de NBA y WNBA**. Toma como referencia el precio de
-Pinnacle, le quita la comisión y calcula la cuota mínima a la que conviene apostar en una casa de apuestas recreativa.
+Finds **positive expected value (EV+) bets in NBA and WNBA over/under totals**. It uses Pinnacle's odds as the market
+reference, removes the bookmaker's margin, and calculates the minimum odds worth taking at a recreational sportsbook.
 
-*An EV+ pricing tool for NBA/WNBA totals: de-vigs Pinnacle lines, derives a fair total and computes minimum playable odds.*
+**Stack:** Python, SQLite, pandas, SciPy, Streamlit, Altair, GitHub Actions.
 
-## Cómo funciona
+## How it works
 
-1. **Captura.** Guarda en SQLite las líneas de totales de The Odds API. Solo agrega filas, nunca sobrescribe.
-2. **Precio justo.** Quita la comisión: `p_justa = (1/cuota) / suma(1/cuotas)`.
-3. **Total justo (μ).** Lo despeja con una distribución Normal, con corrección de continuidad y empates en líneas enteras.
-4. **Cuota mínima.** Pide un EV de al menos 1%. El EV es la ganancia promedio esperada por peso apostado.
-5. **Monto.** Usa ¼ de Kelly, con tope de 2% del bankroll.
-6. **Validación.** Mide el CLV: compara la cuota obtenida con el precio de cierre de Pinnacle.
+1. **Capture.** Stores totals odds from The Odds API in SQLite. Rows are only added, never overwritten.
+2. **Fair price.** Removes the margin: `p_fair = (1/odds) / sum(1/odds)`.
+3. **Fair total (μ).** Solves for the expected total with a Normal distribution, using a continuity correction and
+   handling pushes (ties) on whole-number lines.
+4. **Minimum odds.** Requires an EV of at least 1%. EV is the average expected profit per unit staked.
+5. **Stake size.** Uses quarter Kelly, capped at 2% of the bankroll.
+6. **Validation.** Tracks closing line value (CLV): the EV of each bet measured against Pinnacle's closing odds.
 
-La desviación σ = 18 para NBA es un supuesto inicial. Se reemplazará al medirla con datos propios.
+**Example.** If the fair total is 224.5, over 222.5 wins about 54.4% of the time. At odds of 1.91, the EV is
+`0.544 × 1.91 − 1 = +3.9%`, so the bet qualifies.
 
-## Instalación
+## Project status
+
+The system is in a paper-trading phase, so there are no performance results to report yet. The NBA standard deviation
+(σ = 18) is an initial assumption that will be replaced once it is measured with collected data.
+
+## Setup
 
 ```bash
 git clone https://github.com/Alejandro-Tello/sports-betting-ev-engine.git
@@ -26,33 +33,34 @@ uv venv
 uv pip install -r requirements.txt
 ```
 
-Copia `.env.example` como `.env` y escribe tu clave de [The Odds API](https://the-odds-api.com/).
+Copy `.env.example` to `.env` and add your own [The Odds API](https://the-odds-api.com/) key.
 
-## Uso
+## Usage
 
 ```bash
-python src/capture/capture_odds.py --league nba --type pre_apuesta   # guarda las líneas actuales
-streamlit run app/streamlit_app.py                                   # abre la app
+python src/capture/capture_odds.py --league nba --type pre_apuesta   # save current odds
+streamlit run app/streamlit_app.py                                   # open the dashboard
 ```
 
-La app necesita al menos una captura. Este repositorio no incluye datos, claves ni apuestas.
+The dashboard needs at least one capture. This repository contains no data, API keys or betting records.
+The dashboard, code comments and command-line messages are in Spanish.
 
-## Estructura
+## Project structure
 
-| Carpeta | Contenido |
+| Path | Contents |
 |---|---|
-| `src/capture`, `src/storage` | Captura de líneas y base SQLite |
-| `src/pricing` | Precio justo, total justo y cuotas mínimas |
-| `src/bets` | Bitácora, Kelly, liquidación y CLV |
-| `src/results` | Marcadores finales con `nba_api` |
-| `app` | App web en Streamlit |
-| `docs/captura.yml.example` | Ejemplo de captura automática con GitHub Actions |
+| `src/capture`, `src/storage` | Odds capture and SQLite storage |
+| `src/pricing` | Margin removal, fair total and minimum odds |
+| `src/bets` | Bet journal, Kelly staking, settlement and CLV |
+| `src/results` | Final scores from `nba_api` |
+| `app` | Streamlit dashboard |
+| `docs/captura.yml.example` | Example of scheduled captures with GitHub Actions |
 
-Los módulos de cálculo traen sus propias comprobaciones. Por ejemplo: `python src/pricing/devig.py`.
+The calculation modules include their own checks. For example: `python src/pricing/devig.py`.
 
-## Aviso
+## Disclaimer
 
-Proyecto personal con fines educativos. No es asesoría financiera ni garantiza ganancias. Apostar implica riesgo de
-perder dinero.
+Personal project for educational purposes. It is not financial advice and does not guarantee profits. Betting involves
+the risk of losing money.
 
-Copyright (c) 2026 Alejandro. Todos los derechos reservados.
+Copyright (c) 2026 Alejandro. All rights reserved.
